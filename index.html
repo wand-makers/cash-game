@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cash Tycoon</title>
+<style>
+  body { background:#222; color:#fff; font-family:sans-serif; text-align:center; }
+  #gameArea { position:relative; width:700px; height:800px; margin:20px auto; border:2px solid white; background:#333; overflow:hidden; }
+  .building { position:absolute; bottom:0; width:80px; text-align:center; font-weight:bold; color:#000; line-height:50px; }
+  .printer { position:absolute; width:20px; height:20px; background:#0f0; top:-20px; left:30px; border-radius:4px; cursor:pointer; font-size:12px; color:#000; display:flex; align-items:center; justify-content:center; }
+  #pad { position:absolute; bottom:0; left:300px; width:100px; height:100px; background:gold; border-radius:20px; display:flex; align-items:center; justify-content:center; font-weight:bold; cursor:pointer; }
+  button { margin:5px; padding:10px 20px; font-size:16px; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<h1>Cash Tycoon</h1>
+
+<div id="gameArea">
+  <div id="pad">COLLECT</div>
+</div>
+
+<div style="margin-top:20px;">
+  <div id="moneyDisplay">Money: $0</div>
+  <div id="savingsDisplay">Savings: $0</div>
+  <button id="addMoney">Earn $100</button>
+  <button id="quickCollect">Quick Collect ($10,000)</button>
+  <button id="rebirth">Rebirth (1.5×)</button>
+</div>
+
+<script>
+// Game variables
+let money = 0;
+let savings = 0;
+let productionMultiplier = 1;
+const gameArea = document.getElementById('gameArea');
+const moneyDisplay = document.getElementById('moneyDisplay');
+const savingsDisplay = document.getElementById('savingsDisplay');
+const pad = document.getElementById('pad');
+
+// Building configuration
+const buildingSlots = 7;
+const buildings = [];
+const tierData = [
+  {name:'House', color:'lightblue', wallsNeeded:4, pieceHeight:12, baseCost:500, mps:50},
+  {name:'Villa', color:'purple', wallsNeeded:6, pieceHeight:12, baseCost:1000, mps:150},
+  {name:'Mansion', color:'orange', wallsNeeded:8, pieceHeight:12, baseCost:2000, mps:300},
+  {name:'Castle', color:'red', wallsNeeded:10, pieceHeight:12, baseCost:5000, mps:600},
+  {name:'Skyscraper', color:'gray', wallsNeeded:15, pieceHeight:15, baseCost:15000, mps:1500} // Only for last building
+];
+
+// Initialize buildings
+for (let i=0;i<buildingSlots;i++){
+  const building = document.createElement('div');
+  building.className = 'building';
+  building.style.left = `${20 + i*90}px`;
+  building.style.width = '80px';
+  building.style.height = '50px';
+  building.style.background = tierData[0].color;
+  building.textContent = tierData[0].name;
+  gameArea.appendChild(building);
+
+  // Create a printer icon (visual)
+  const printer = document.createElement('div');
+  printer.className = 'printer';
+  printer.textContent = '$';
+  building.appendChild(printer);
+  printer.addEventListener('click', ()=>{
+    const cost = 500*(i+1); // cost scales per building
+    if(money >= cost){
+      money -= cost;
+      buildings[i].mps += 50; // each printer adds 50 MPS
+      updateDisplay();
+      alert("Printer bought! +50 MPS");
+    } else {
+      alert("Not enough money for printer!");
+    }
+  });
+
+  buildings.push({
+    element: building,
+    tier: 0,
+    wallsAdded: 0,
+    cost: tierData[0].baseCost*(i+1),
+    mps: tierData[0].mps,
+    printerElement: printer
+  });
+}
+
+// Update displays
+function updateDisplay() {
+  moneyDisplay.textContent = `Money: $${money.toLocaleString()}`;
+  savingsDisplay.textContent = `Savings: $${Math.floor(savings).toLocaleString()}`;
+}
+
+// Spawn wall for upgrade
+function spawnWall(buildingObj) {
+  const wall = document.createElement('div');
+  wall.style.position = 'absolute';
+  wall.style.width = buildingObj.element.offsetWidth + 'px';
+  wall.style.height = tierData[buildingObj.tier].pieceHeight + 'px';
+  wall.style.background = 'brown';
+  wall.style.left = buildingObj.element.offsetLeft + 'px';
+  wall.style.top = '-50px';
+  wall.style.transition = 'top 0.8s ease-in-out';
+  gameArea.appendChild(wall);
+  
+  setTimeout(()=>{
+    const targetTop = buildingObj.element.offsetTop + buildingObj.element.offsetHeight - buildingObj.wallsAdded*tierData[buildingObj.tier].pieceHeight - tierData[buildingObj.tier].pieceHeight;
+    wall.style.top = targetTop + 'px';
+  },50);
+  
+  buildingObj.wallsAdded++;
+}
+
+// Purchase building upgrade
+function upgradeBuilding(index) {
+  const buildingObj = buildings[index];
+  const isLastBuilding = (index === buildingSlots-1);
+  let maxTier = tierData.length-1;
+  if(!isLastBuilding && buildingObj.tier >= tierData.length-2) return; // Skyscraper only for last building
+  const tierLimit = isLastBuilding ? maxTier : maxTier-1;
+  if(buildingObj.tier >= tierLimit) return;
+  
+  const cost = buildingObj.cost;
+  if(money >= cost){
+    money -= cost;
+    updateDisplay();
+    const wallsToSpawn = tierData[buildingObj.tier].wallsNeeded;
+    for(let i=0;i<wallsToSpawn;i++){
+      setTimeout(()=>spawnWall(buildingObj), i*200);
+    }
+    setTimeout(()=>{
+      buildingObj.tier++;
+      buildingObj.element.style.background = tierData[buildingObj.tier].color;
+      buildingObj.element.style.height = 50 + tierData[buildingObj.tier].wallsNeeded*tierData[buildingObj.tier].pieceHeight + 'px';
+      buildingObj.element.textContent = tierData[buildingObj.tier].name;
+      buildingObj.wallsAdded = 0;
+      buildingObj.mps = tierData[buildingObj.tier].mps;
+      buildingObj.cost = tierData[buildingObj.tier].baseCost*(index+1);
+    }, wallsToSpawn*200+800);
+  }else{
+    alert("Not enough money!");
+  }
+}
+
+// Passive income system
+setInterval(()=>{
+  buildings.forEach(b => {
+    savings += b.mps * productionMultiplier;
+  });
+  updateDisplay();
+},1000);
+
+// Collect savings from pad
+pad.addEventListener('click', ()=>{
+  money += Math.floor(savings);
+  savings = 0;
+  updateDisplay();
+});
+
+// Quick Collect Button
+document.getElementById('quickCollect').addEventListener('click', ()=>{
+  if(money >= 10000){
+    money -= 10000;
+    money += Math.floor(savings);
+    savings = 0;
+    updateDisplay();
+  }else{
+    alert("Not enough money for Quick Collect!");
+  }
+});
+
+// Rebirth Button
+document.getElementById('rebirth').addEventListener('click', ()=>{
+  if(confirm("Rebirth and get 1.5× production? All buildings reset.")){
+    productionMultiplier *= 1.5;
+    savings = 0;
+    money = 0;
+    buildings.forEach((b,index)=>{
+      b.tier = 0;
+      b.wallsAdded = 0;
+      b.cost = tierData[0].baseCost*(index+1);
+      b.mps = tierData[0].mps;
+      b.element.style.background = tierData[0].color;
+      b.element.style.height = '50px';
+      b.element.textContent = tierData[0].name;
+    });
+    updateDisplay();
+  }
+});
+
+// Active click income
+document.getElementById('addMoney').addEventListener('click', ()=>{
+  money += 100;
+  updateDisplay();
+});
+
+// Click buildings to upgrade
+buildings.forEach((b,index)=>{
+  b.element.style.cursor = 'pointer';
+  b.element.addEventListener('click', ()=>upgradeBuilding(index));
+});
+
+updateDisplay();
+</script>
+
+</body>
+</html>
